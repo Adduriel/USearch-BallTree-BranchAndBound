@@ -1,0 +1,172 @@
+# Ignore all files without an extension
+
+# Temporary files
+.DS_Store
+*.fbin
+*.ibin
+datasets
+bin
+*.usearch
+.cache
+
+# C++ builds
+/build
+/build_release
+/build_debug
+/build_relwithdebinfo
+/build_profile
+/build_artifacts
+/build*
+_deps
+CMakeCache.txt
+CMakeFiles
+cmake_install.cmake
+
+# Profiling with GProf and `perf` on Linux
+gmon.out
+perf.data
+
+# Python SDK
+__pycache__
+*.egg-info
+dist/
+wheelhouse/
+venv/
+uv.lock
+
+# JS SDK
+node_modules/
+javascript/dist/
+prebuilds/
+package-lock.json
+
+# Wasm
+wasi-sdk-*
+
+# Rust SDK
+Cargo.lock
+target/
+
+# Java SDK
+.gradle
+*.class
+
+# ObjC and Swift SDKs
+.build
+.swiftpm
+Package.resolved
+
+# Golang SDK
+golang/usearch.h
+
+# C# SDK
+csharp/**/[Bb]in/
+csharp/**/[Oo]bj/
+csharp/lib
+csharp/packages
+
+# Prerequisites
+*.d
+
+# Compiled Object files
+*.slo
+*.lo
+*.o
+*.obj
+
+# Precompiled headers
+*.gch
+*.pch
+
+# Compiled dynamic libraries
+*.so
+*.dylib
+*.dll
+
+# Fortran module files
+*.mod
+*.smod
+
+# Allow golang go.mod
+!go.mod
+
+# Compiled Static libraries
+*.lai
+*.la
+*.a
+*.lib
+
+# Executables
+*.exe
+*.out
+*.app
+
+
+# ========================================
+# USearch + Ball Tree
+# ========================================
+
+# Datasets y archivos de entrenamiento
+/datasets/
+*.hdf5
+*.h5
+
+# Ejecutables y archivos compilados
+*.exe
+*.o
+*.obj
+*.a
+*.dll
+*.lib
+*.pdb
+*.ilk
+
+# Carpetas de compilacion
+/build/
+/build-*/
+/cmake-build-*/
+CMakeFiles/
+CMakeCache.txt
+
+# Resultados experimentales generados
+/resultados/
+/resultados_balltree.csv
+/comparacion_resultados.csv
+/comparacion_*.csv
+
+# Archivos temporales de Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Archivos del sistema
+.DS_Store
+Thumbs.db
+
+# Archivos de depuracion
+*.log
+*.stackdump
+*.core
+core
+core.*
+
+# Configuraciones locales
+.env
+.env.*
+!.env.example
+.vs/
+.vscode/*.log
+
+
+/build/
+/bin/
+/datasets/
+/downloads/
+/.venv/
+__pycache__/
+*.pyc
+*.exe
+*.o
+*.obj
+*.hdf5

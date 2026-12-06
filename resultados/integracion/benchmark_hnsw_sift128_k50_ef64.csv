@@ -1,0 +1,2 @@
+Dataset,Vectores,Dimensiones,Consultas,K,Backend,Referencia,RecallAtK,Tiempo_ms,Construccion_ms,DiscrepanciasIDs,AlertasDistancia
+sift128,1000000,128,50,50,HNSW,Oficial,90.24,0.32763,492868,47,47

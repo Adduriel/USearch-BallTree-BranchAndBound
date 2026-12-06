@@ -1,0 +1,2 @@
+Dataset,Vectores,Dimensiones,Consultas,K,Backend,Referencia,RecallAtK,Tiempo_ms,Construccion_ms,DiscrepanciasIDs,AlertasDistancia
+glove100,1183514,100,50,50,HNSW,Oficial,63.48,0.31393,603206,46,46

@@ -1,0 +1,2 @@
+Dataset,Vectores,Dimensiones,Consultas,K,Backend,Referencia,RecallAtK,Tiempo_ms,Construccion_ms,DiscrepanciasIDs,AlertasDistancia
+glove100,1183514,100,50,50,BallTree,Oficial,100,469.872,15763.2,0,0
