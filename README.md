@@ -2,89 +2,144 @@
 
 **Proyecto final de Estructuras de Datos y Algoritmos**
 
-- **Autora:** Marela Dafne Mendoza Sueros
-- **Universidad:** Universidad Católica San Pablo
-- **Lenguaje:** C++20
-- **Sistema de desarrollo:** Windows + MSYS2 CLANG64
-**Proyecto base:** [USearch](https://github.com/unum-cloud/USearch)
+**Autora:** Marela Dafne Mendoza Sueros
 
-## Descripción
+**Universidad:** Universidad Católica San Pablo
 
-Este proyecto implementa una estructura **Ball Tree** como alternativa a **Hierarchical Navigable Small World (HNSW)** en USearch, utilizando una estrategia de búsqueda Best-First y poda mediante Branch-and-Bound.
+**Lenguaje:** C++20
 
-El objetivo es mejorar la exactitud de recuperación de los *k* vecinos más cercanos, priorizando Recall@50 sobre la latencia de consulta.
+**Repositorio:** https://github.com/Adduriel/USearch-BallTree-BranchAndBound
 
-La implementación está integrada mediante una variante alternativa de `index_dense_gt`, activada durante la compilación.
+**Proyecto base:** [USearch — Unum Cloud](https://github.com/unum-cloud/USearch)
 
-## Resultados principales
+---
 
-Se evaluaron dos conjuntos de datos con más de un millón de vectores y 50 consultas por conjunto.
+## 1. Descripción del proyecto
 
-| Dataset | Algoritmo | Recall@50 | Construcción (s) | Consulta (ms) |
-|---|---|---:|---:|---:|
-| SIFT-1M | Ball Tree | **100.00 %** | 15.903 | 215.890 |
-| SIFT-1M | HNSW | 90.24 % | 492.868 | 0.328 |
-| GloVe-100 | Ball Tree | **100.00 %** | 15.763 | 469.872 |
-| GloVe-100 | HNSW | 63.48 % | 603.206 | 0.314 |
+Este proyecto implementa e integra una estructura de datos **Ball Tree** como alternativa a **Hierarchical Navigable Small World (HNSW)** en el flujo experimental de indexación y búsqueda de USearch.
 
-La mejora fue de **9.76 puntos porcentuales en SIFT-1M** y **36.52 puntos porcentuales en GloVe-100**.
+La implementación utiliza:
 
-Ball Tree recuperó los 50 vecinos de referencia en cada una de las 50 consultas evaluadas de ambos conjuntos.
+- **Ball Tree:** estructura jerárquica que organiza vectores mediante regiones delimitadas por centros y radios.
+- **Best-First Search:** estrategia que explora primero las regiones más prometedoras.
+- **Branch-and-Bound:** técnica de poda que permite descartar regiones que no pueden contener mejores vecinos.
 
-Estos resultados corresponden a la configuración experimental utilizada. HNSW presentó menor latencia de consulta, mientras que Ball Tree priorizó la exactitud.
+El objetivo principal es mejorar la exactitud de recuperación de los vecinos más cercanos, medida mediante **Recall@50**, aceptando un mayor tiempo de consulta.
 
-## Arquitectura
+Se comparan ambas implementaciones utilizando los datasets **SIFT-1M** y **GloVe-100**, con 50 consultas y 50 vecinos solicitados por consulta.
 
-La implementación utiliza tres componentes:
+## 2. Integración con USearch
 
-- **Ball Tree:** estructura jerárquica de regiones delimitadas por centros y radios.
-- **Best-First Search:** explora primero las regiones con menor límite inferior de distancia.
-- **Branch-and-Bound:** descarta regiones que no pueden contener mejores vecinos.
+La integración se realiza mediante un reemplazo condicional de `index_dense_gt`, conservando el código original de HNSW.
 
-La integración se realizó en `include/usearch/index_dense.hpp`, conservando la implementación original de HNSW.
+La selección se realiza durante la compilación mediante la macro:
 
-La macro:
+```cpp
+USEARCH_REPLACE_HNSW_WITH_BALLTREE
+```
 
-`USEARCH_REPLACE_HNSW_WITH_BALLTREE`
-
-permite seleccionar la implementación:
-
-| Configuración | Algoritmo |
+| Configuración | Algoritmo utilizado |
 |---|---|
 | Sin definir la macro | HNSW original |
 | Con la macro definida | Ball Tree |
 
-El núcleo alternativo se encuentra en `include/usearch/balltree_index_dense_core.hpp`.
+La implementación se distribuye principalmente en:
 
-La implementación de Ball Tree admite las operaciones utilizadas en los experimentos y emplea vectores `float32` con distancia euclidiana cuadrática. No reproduce todas las funciones avanzadas de la API original de USearch.
+- `include/usearch/balltree.hpp`
+- `include/usearch/balltree_index_dense_core.hpp`
+- `include/usearch/index_dense.hpp`
 
-## Estructura del código
+Ambas variantes utilizan `index_dense_t` en los programas experimentales.
 
-| Archivo | Función |
-|---|---|
-| `include/usearch/balltree.hpp` | Implementación de Ball Tree |
-| `include/usearch/balltree_index_dense_core.hpp` | Adaptador de Ball Tree |
-| `include/usearch/index_dense.hpp` | Selección del algoritmo |
-| `experiment/balltree/benchmark_us_k50.cpp` | Benchmark de Ball Tree |
-| `experiment/balltree/benchmark_hnsw_k50.cpp` | Benchmark de HNSW |
-| `experiment/balltree/test_punto_especifico.cpp` | Validación de una consulta |
-| `experiment/balltree/preparar_dense.py` | Conversión y normalización de datasets |
-| `CMakeLists.txt` | Configuración de compilación |
-| `requirements-data.txt` | Dependencias de Python |
+El adaptador Ball Tree implementa las operaciones necesarias para la evaluación, pero no reproduce todas las funcionalidades de la API original de USearch.
 
-## 1. Requisitos
+## 3. Funcionamiento de Ball Tree
 
-Para compilar se necesita un compilador compatible con C++20, CMake 3.20 o superior y Ninja.
+### Construcción
 
-El entorno utilizado durante el desarrollo fue Windows con MSYS2 CLANG64 y Clang/LLVM.
+Los vectores se organizan recursivamente en un árbol binario.
 
-Para preparar los datasets también se requiere Python 3.10 o superior, NumPy y h5py.
+Cada nodo contiene un centro, un radio y las referencias a sus regiones hijas.
 
-El repositorio utiliza los submódulos NumKong y StringZilla.
+La partición utiliza dos pivotes y distribuye los vectores según su cercanía a ellos.
 
-### Verificar herramientas
+Las hojas contienen un máximo de 32 vectores.
 
-En la terminal de MSYS2 CLANG64:
+### Búsqueda
+
+La búsqueda utiliza una cola de prioridad para seleccionar primero las regiones con menor límite inferior de distancia.
+
+Para una región de centro `c`, radio `r` y consulta `q`, el límite inferior se calcula como:
+
+\[
+LB(q,B)=\max(0,d(q,c)-r)
+\]
+
+Cuando ya existen `k` candidatos, pueden descartarse las regiones cuyo límite inferior sea mayor que la distancia del peor candidato conservado.
+
+Esto permite realizar búsquedas Best-First con poda Branch-and-Bound.
+
+## 4. Requisitos
+
+El proyecto requiere:
+
+- Windows con MSYS2, o un entorno equivalente compatible.
+- Compilador con soporte para C++20.
+- CMake 3.20 o superior.
+- Ninja.
+- Git.
+- Submódulos NumKong y StringZilla.
+
+Para preparar los datasets también se necesita:
+
+- Python 3.10 o superior.
+- NumPy.
+- h5py.
+
+Se verificó la compilación utilizando dos configuraciones:
+
+| Entorno | Compilador | Validación |
+|---|---|---|
+| Windows + MSYS2 CLANG64 | Clang 23.1.5 | Compilación y prueba funcional correctas |
+| Windows + MSYS2 UCRT64 | GCC 16.2.0 | Compilación y prueba funcional correctas |
+
+La prueba funcional también se ejecutó correctamente mediante compilación manual con GCC 16.2 desde Git Bash.
+
+---
+
+# INSTALACIÓN Y EJECUCIÓN
+
+## 5. Descargar el repositorio
+
+Clonar incluyendo los submódulos:
+
+```bash
+git clone --recurse-submodules https://github.com/Adduriel/USearch-BallTree-BranchAndBound.git
+
+cd USearch-BallTree-BranchAndBound
+```
+
+Si el proyecto ya fue descargado sin los submódulos, ejecutar:
+
+```bash
+git submodule update --init --recursive
+```
+
+Las carpetas `numkong` y `stringzilla` deben contener sus archivos de encabezado.
+
+Todos los comandos posteriores deben ejecutarse desde la raíz del repositorio, salvo que se indique lo contrario.
+
+## 6. Opción A: compilar con MSYS2 CLANG64
+
+Esta es la configuración utilizada en la computadora principal de desarrollo.
+
+Abrir **MSYS2 CLANG64** e instalar las herramientas:
+
+```bash
+pacman -S --needed mingw-w64-clang-x86_64-clang mingw-w64-clang-x86_64-cmake mingw-w64-clang-x86_64-ninja
+```
+
+Comprobar:
 
 ```bash
 clang++ --version
@@ -92,99 +147,162 @@ cmake --version
 ninja --version
 ```
 
-Si algún comando no se reconoce, es necesario instalar la herramienta correspondiente antes de continuar.
-
-## 2. Obtener el repositorio
-
-Clonar el proyecto incluyendo sus submódulos:
+Desde la raíz del repositorio, configurar CMake:
 
 ```bash
-git clone --recurse-submodules URL_DEL_REPOSITORIO
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=clang++
 ```
 
-Entrar en la carpeta descargada:
-
-```bash
-cd USearch-BallTree-BranchAndBound
-```
-
-Si el repositorio ya se descargó sin los submódulos, ejecutar:
-
-```bash
-git submodule update --init --recursive
-```
-
-Las carpetas `numkong/` y `stringzilla/` deben contener sus archivos de encabezado.
-
-## 3. Compilar mediante CMake
-
-Desde la raíz del repositorio, utilizando la terminal MSYS2 CLANG64:
-
-### Configurar
-
-```bash
-cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
-```
-
-### Compilar
+Compilar:
 
 ```bash
 cmake --build build --parallel 2
 ```
 
-Los ejecutables se generan en `build/bin/`.
+Se generarán tres ejecutables en `build/bin/`:
 
-| Ejecutable | Descripción |
-|---|---|
-| `benchmark_us_k50.exe` | USearch con Ball Tree |
-| `benchmark_hnsw_k50.exe` | USearch con HNSW |
-| `test_punto_especifico.exe` | Validación funcional |
+- `benchmark_us_k50.exe`
+- `benchmark_hnsw_k50.exe`
+- `test_punto_especifico.exe`
 
-Para compilar solo uno de los programas:
+## 7. Opción B: compilar con MSYS2 UCRT64 y GCC
 
-```bash
-cmake --build build --target benchmark_us_k50
-```
+Esta configuración fue probada en una segunda computadora.
 
-O bien:
+Abrir **MSYS2 UCRT64** e instalar:
 
 ```bash
-cmake --build build --target benchmark_hnsw_k50
+pacman -S --needed git mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja
 ```
 
-En plataformas distintas de Windows, los ejecutables normalmente no utilizan la extensión `.exe`.
+Comprobar las herramientas:
 
-## 4. Ejecutar la prueba funcional
+```bash
+g++ --version
+cmake --version
+ninja --version
+```
 
-Para ejecutar la validación del punto específico:
+Entrar en la carpeta del repositorio y configurar:
+
+```bash
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=g++
+```
+
+Compilar:
+
+```bash
+cmake --build build --parallel 2
+```
+
+**Nota:** si se cambia de compilador o entorno sobre una carpeta `build` previamente configurada, se recomienda generar una configuración nueva:
+
+```bash
+cmake -S . -B build --fresh -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=g++
+```
+
+Esto evita conflictos entre configuraciones de compiladores diferentes.
+
+## 8. Primera prueba: validación funcional sin datasets
+
+Esta es la prueba más rápida para comprobar que la implementación funciona.
+
+No requiere descargar SIFT-1M ni GloVe-100.
+
+Ejecutar desde la raíz del repositorio:
 
 ```bash
 cmake --build build --target run_point_test
 ```
 
-Esta prueba permite verificar el comportamiento de Ball Tree mediante una comparación con fuerza bruta sobre el caso implementado.
+Resultado esperado:
 
-## 5. Obtener los datasets
+```text
+Punto Q = (2, 2)
 
-Los experimentos utilizan dos conjuntos de datos de [ANN-Benchmarks](https://github.com/erikbern/ann-benchmarks).
+Vecinos de Ball Tree:
+ID 1 | (2, 3) | distancia^2 = 1
+ID 2 | (3, 2) | distancia^2 = 1
+ID 0 | (1, 1) | distancia^2 = 2
 
-| Dataset | Entrenamiento | Dimensiones | Consultas disponibles |
-|---|---:|---:|---:|
-| SIFT-1M | 1 000 000 | 128 | 10 000 |
-| GloVe-100 | 1 183 514 | 100 | 10 000 |
+Recall@3: 100%
+[OK] Coincide con fuerza bruta
+```
 
-Cada dataset contiene vectores de entrenamiento, vectores de consulta y vecinos de referencia precomputados.
+Esta prueba compara los vecinos obtenidos por Ball Tree contra una búsqueda exhaustiva.
 
-### Archivos originales
+**Importante:** Recall@3 corresponde exclusivamente a esta prueba funcional. No sustituye la evaluación principal con Recall@50.
 
-Descargar:
+## 9. Compilación manual alternativa con GCC
 
-- [SIFT-128 Euclidean (HDF5)](http://ann-benchmarks.com/sift-128-euclidean.hdf5)
-- [GloVe-100 Angular (HDF5)](http://ann-benchmarks.com/glove-100-angular.hdf5)
+Si no se dispone de CMake, pero sí de un compilador G++ compatible con C++20, pueden generarse los ejecutables manualmente desde Git Bash o un entorno equivalente.
 
-Guardar ambos archivos en una carpeta `downloads/` dentro del proyecto.
+Crear la carpeta de salida:
 
-La estructura inicial debe quedar así:
+```bash
+mkdir -p bin
+```
+
+### Ball Tree: prueba funcional
+
+```bash
+g++ -std=c++20 -O2 -pthread -DUSEARCH_REPLACE_HNSW_WITH_BALLTREE -Iinclude -Inumkong/include -Istringzilla/include experiment/balltree/test_punto_especifico.cpp -o bin/test_punto_especifico.exe
+```
+
+Ejecutar:
+
+```bash
+./bin/test_punto_especifico.exe
+```
+
+### Ball Tree: benchmark principal
+
+```bash
+g++ -std=c++20 -O2 -pthread -DUSEARCH_REPLACE_HNSW_WITH_BALLTREE -Iinclude -Inumkong/include -Istringzilla/include experiment/balltree/benchmark_us_k50.cpp -o bin/benchmark_us_k50.exe
+```
+
+### HNSW: benchmark original
+
+```bash
+g++ -std=c++20 -O2 -pthread -Iinclude -Inumkong/include -Istringzilla/include experiment/balltree/benchmark_hnsw_k50.cpp -o bin/benchmark_hnsw_k50.exe
+```
+
+Los benchmarks requieren los datasets preparados para poder ejecutarse.
+
+---
+
+# DATASETS Y EXPERIMENTOS
+
+## 10. Datasets utilizados
+
+La evaluación principal utiliza dos conjuntos de datos de ANN-Benchmarks.
+
+| Dataset | Vectores de entrenamiento | Dimensiones | Consultas evaluadas | k |
+|---|---:|---:|---:|---:|
+| SIFT-1M | 1 000 000 | 128 | 50 | 50 |
+| GloVe-100 | 1 183 514 | 100 | 50 | 50 |
+
+Los archivos originales contienen datos de entrenamiento, consultas y vecinos de referencia precomputados.
+
+Cada dataset ofrece más consultas de las utilizadas en esta evaluación; los experimentos principales seleccionan las primeras 50.
+
+## 11. Descargar los datasets
+
+Los datasets originales no se incluyen en el repositorio porque ocupan cientos de megabytes.
+
+Descargar los archivos desde ANN-Benchmarks:
+
+**SIFT-1M:**
+
+http://ann-benchmarks.com/sift-128-euclidean.hdf5
+
+**GloVe-100:**
+
+http://ann-benchmarks.com/glove-100-angular.hdf5
+
+También están disponibles desde el proyecto [ANN-Benchmarks](https://github.com/erikbern/ann-benchmarks).
+
+Crear una carpeta llamada `downloads` dentro del repositorio y guardar allí los archivos:
 
 ```text
 downloads/
@@ -192,46 +310,49 @@ downloads/
 └── glove-100-angular.hdf5
 ```
 
-Los archivos HDF5 no están incluidos en el repositorio debido a su tamaño.
+No es necesario descargar el repositorio completo de ANN-Benchmarks ni modificar manualmente los vectores.
 
-## 6. Preparar los datasets
+## 12. Instalar las dependencias de Python
 
-El programa utiliza binarios de tipo `float32`. Para generarlos se incluye el script `experiment/balltree/preparar_dense.py`.
-
-### Instalar dependencias Python
-
-Crear y activar un entorno virtual en Windows:
+Desde la raíz del proyecto, utilizando Python instalado en Windows, crear un entorno virtual:
 
 ```bash
 py -3 -m venv .venv
+```
+
+En Git Bash, activar el entorno:
+
+```bash
 source .venv/Scripts/activate
 ```
 
-Instalar las dependencias:
+Instalar las bibliotecas:
 
 ```bash
 python -m pip install -r requirements-data.txt
 ```
 
-Si `py` no está disponible, puede utilizarse una instalación de Python compatible y crear el entorno virtual con `python -m venv .venv`.
+Las dependencias necesarias para la conversión son NumPy y h5py.
 
-### Convertir SIFT-1M
+Si se utiliza una terminal diferente, puede ejecutarse directamente el Python del entorno virtual sin activarlo.
+
+## 13. Convertir los datasets
+
+El proyecto incluye `experiment/balltree/preparar_dense.py`, que convierte los datos HDF5 al formato binario utilizado por los benchmarks.
+
+### Preparar SIFT-1M
 
 ```bash
 python experiment/balltree/preparar_dense.py sift128 downloads/sift-128-euclidean.hdf5 euclidean
 ```
 
-### Convertir GloVe-100
+### Preparar GloVe-100
 
 ```bash
 python experiment/balltree/preparar_dense.py glove100 downloads/glove-100-angular.hdf5 angular
 ```
 
-Para GloVe-100, el script normaliza los vectores a longitud unitaria. De esta forma, la distancia euclidiana cuadrática conserva el orden de proximidad asociado a la similitud coseno.
-
-El script también convierte los identificadores de los vecinos de referencia a `int32`.
-
-### Estructura esperada después de la conversión
+El script genera automáticamente:
 
 ```text
 datasets/
@@ -249,33 +370,52 @@ datasets/
     └── metric.txt
 ```
 
-El archivo `metadata.txt` contiene cuatro valores: cantidad de vectores de entrenamiento, cantidad de consultas, dimensiones y número de vecinos de referencia disponibles por consulta.
+El proceso realiza:
 
-El archivo `metric.txt` de GloVe-100 debe contener:
+1. Lectura de los archivos HDF5.
+2. Conversión de vectores a `float32`.
+3. Normalización a longitud unitaria de GloVe-100.
+4. Exportación de los vecinos de referencia como identificadores `int32`.
+5. Generación de archivos de metadatos.
 
-```text
-angular_normalized_l2
-```
+**SIFT-1M:** se convierte a `float32` sin normalización adicional.
 
-**Importante:** los benchmarks deben ejecutarse desde la raíz del repositorio, ya que utilizan rutas relativas a `datasets/`.
+**GloVe-100:** se normaliza a longitud unitaria para utilizar distancia euclidiana cuadrática como métrica equivalente en el ordenamiento por similitud coseno.
 
-## 7. Prueba rápida con SIFT-1M
+Para vectores unitarios:
 
-Antes de ejecutar los experimentos completos, puede realizarse una prueba reducida con 10 000 vectores, 20 consultas y `k=50`.
+\[
+\|x-y\|^2 = 2-2(x\cdot y)
+\]
+
+Ambos algoritmos reciben los mismos vectores procesados y las mismas consultas.
+
+No es necesario modificar manualmente los datos.
+
+## 14. Ejecutar una prueba reducida
+
+Una vez preparado SIFT-1M, ejecutar:
 
 ```bash
 cmake --build build --target run_sift_small
 ```
 
-Este comando ejecuta primero Ball Tree y después HNSW.
+Configuración de esta prueba:
 
-En esta configuración, los programas utilizan fuerza bruta como referencia, porque solamente se indexa un subconjunto del dataset.
+| Parámetro | Valor |
+|---|---|
+| Vectores | 10 000 |
+| Consultas | 20 |
+| k | 50 |
+| Referencia | Fuerza bruta |
 
-Los resultados de esta prueba no deben confundirse con los benchmarks principales sobre el millón de vectores.
+El comando ejecuta Ball Tree y HNSW.
 
-## 8. Ejecutar los experimentos completos
+Esta prueba está destinada a comprobar el funcionamiento de los benchmarks. No representa la evaluación principal del informe.
 
-Los benchmarks principales utilizan los conjuntos completos, las primeras 50 consultas y `k=50`.
+## 15. Ejecutar los experimentos completos
+
+Los experimentos principales utilizan **50 consultas y k=50**, con los conjuntos de entrenamiento completos.
 
 ### SIFT-1M
 
@@ -283,10 +423,11 @@ Los benchmarks principales utilizan los conjuntos completos, las primeras 50 con
 cmake --build build --target run_sift_full
 ```
 
-Ejecuta:
+Este objetivo ejecuta los programas equivalentes a:
 
 ```bash
 ./build/bin/benchmark_us_k50.exe sift128 1000000 50 50
+
 ./build/bin/benchmark_hnsw_k50.exe sift128 1000000 50 50 64
 ```
 
@@ -296,47 +437,64 @@ Ejecuta:
 cmake --build build --target run_glove_full
 ```
 
-Ejecuta:
+Este objetivo ejecuta:
 
 ```bash
 ./build/bin/benchmark_us_k50.exe glove100 1183514 50 50
+
 ./build/bin/benchmark_hnsw_k50.exe glove100 1183514 50 50 64
 ```
 
-Los comandos completos utilizan los archivos oficiales de vecinos de referencia, puesto que se indexa todo el conjunto de entrenamiento.
+Los comandos anteriores se muestran para Windows. En otros sistemas, la extensión de los ejecutables puede variar.
 
-La ejecución puede consumir una cantidad considerable de memoria y tiempo, especialmente durante la construcción del índice HNSW.
+Los programas utilizan los vecinos oficiales de referencia cuando se indexa el conjunto completo.
 
-## 9. Parámetros experimentales
+Los experimentos grandes pueden requerir bastante tiempo y memoria RAM.
 
-La configuración principal fue la siguiente:
+## 16. Configuración experimental
 
 | Parámetro | Valor |
 |---|---|
-| Consultas evaluadas | 50 |
-| Vecinos solicitados | k = 50 |
+| Vectores por dataset | Conjunto completo |
+| Consultas | 50 |
+| Vecinos solicitados | k=50 |
+| Métrica del índice | L2 cuadrática |
+| Tipo de vectores | float32 |
+| Tamaño máximo de hoja Ball Tree | 32 |
 | HNSW M | 16 |
 | HNSW expansión de construcción | 128 |
-| HNSW expansión de búsqueda | 64 |
-| Ball Tree: tamaño máximo de hoja | 32 |
-| Representación de vectores | float32 |
-| Métrica del índice | L2 cuadrática |
+| HNSW ef_search | 64 |
 
-Los experimentos se ejecutaron de manera independiente para cada algoritmo.
+La evaluación registra exactitud, tiempo de construcción y tiempo medio de búsqueda.
 
-## 10. Resultados generados
+## 17. Resultados oficiales
 
-Los benchmarks imprimen en la terminal la cantidad de vectores, dimensiones, consultas, algoritmo utilizado, Recall@50, tiempo promedio por consulta y tiempo de construcción.
+Los siguientes resultados proceden de las ejecuciones completas de los benchmarks.
 
-También registran discrepancias respecto a los identificadores de referencia y diagnósticos de distancia.
+| Dataset | Algoritmo | Recall@50 | Construcción (s) | Consulta media (ms) |
+|---|---|---:|---:|---:|
+| SIFT-1M | Ball Tree | **100.00 %** | 15.903 | 215.890 |
+| SIFT-1M | HNSW | 90.24 % | 492.868 | 0.328 |
+| GloVe-100 | Ball Tree | **100.00 %** | 15.763 | 469.872 |
+| GloVe-100 | HNSW | 63.48 % | 603.206 | 0.314 |
 
-Los archivos CSV se guardan en:
+En SIFT-1M, Ball Tree mejoró Recall@50 en **9.76 puntos porcentuales**.
 
-```text
-resultados/integracion/
-```
+En GloVe-100, la mejora fue de **36.52 puntos porcentuales**.
 
-Los nombres de los cuatro resultados principales son:
+Ball Tree recuperó los 50 vecinos de referencia en las 50 consultas seleccionadas de cada dataset.
+
+La mejora en exactitud se obtuvo a costa de un tiempo de consulta considerablemente mayor.
+
+Los resultados no significan que Ball Tree sea universalmente más rápido o más eficiente que HNSW.
+
+## 18. Archivos CSV
+
+Los resultados experimentales se encuentran en:
+
+`resultados/integracion/`
+
+Archivos incluidos:
 
 ```text
 benchmark_us_sift128_k50.csv
@@ -345,36 +503,178 @@ benchmark_us_glove100_k50.csv
 benchmark_hnsw_glove100_k50_ef64.csv
 ```
 
-Los benchmarks agregan nuevas filas al CSV si el archivo ya existe. Para identificar la evaluación principal deben seleccionarse las filas correspondientes al conjunto completo, 50 consultas y `k=50`.
+Cada archivo contiene la evaluación principal del algoritmo correspondiente.
 
-Las mediciones de tiempo pueden variar con el procesador, el compilador, la carga del equipo y otras condiciones de ejecución.
+Las columnas registran:
 
-## 11. Validación y alcance
+- Dataset.
+- Cantidad de vectores.
+- Dimensiones.
+- Cantidad de consultas.
+- k.
+- Algoritmo.
+- Tipo de referencia.
+- Recall@k.
+- Tiempo medio de consulta en milisegundos.
+- Tiempo de construcción en milisegundos.
+- Consultas con identificadores discrepantes.
+- Alertas de distancia.
 
-La implementación utiliza cotas inferiores de distancia para determinar qué regiones de Ball Tree pueden descartarse.
+**Importante:** los CSV almacenan la construcción en milisegundos, mientras que la tabla anterior la presenta en segundos.
 
-Las pruebas funcionales incluyen comparación con fuerza bruta y verificaciones de los identificadores devueltos.
+Al volver a ejecutar un benchmark, el programa puede agregar filas al CSV existente. Las mediciones pueden variar según el equipo y el entorno.
 
-En los experimentos principales, Ball Tree alcanzó Recall@50 del 100 % para las consultas seleccionadas de ambos datasets.
+## 19. Validación
 
-La implementación integrada está destinada al flujo experimental de creación, inserción, construcción y búsqueda. No pretende sustituir toda la API original de USearch ni demostrar que Ball Tree supera a HNSW en cualquier configuración.
+La implementación se validó utilizando:
 
-## 12. Informe académico
+- Comparación con búsqueda por fuerza bruta.
+- Verificación de identificadores recuperados.
+- Verificación de la cantidad de vecinos devueltos.
+- Detección de identificadores duplicados.
+- Comparación de distancias en consultas discrepantes.
+- Evaluación contra referencias oficiales de ANN-Benchmarks.
 
-El informe técnico se encuentra en:
+La prueba funcional de tres vecinos se ejecutó correctamente en dos computadoras, con compiladores diferentes.
 
-[Informe ACM — Ball Tree](docs/Nearest_k_BallTree_MarelaMendoza.pdf)
+Los resultados oficiales de Recall@50 corresponden a las ejecuciones completas registradas en los CSV.
 
-El documento presenta los fundamentos teóricos, la arquitectura, los detalles de implementación, la metodología experimental, las tablas, las gráficas, la discusión y las conclusiones.
+No se afirma que el Recall@50 sea del 100 % para todos los datasets posibles o para cualquier conjunto de consultas.
 
-## 13. Referencias y créditos
+---
 
-Este trabajo utiliza como base el proyecto de código abierto USearch, desarrollado por Unum Cloud y sus colaboradores.
+# DOCUMENTACIÓN Y SOPORTE
 
-Se conservan los avisos de licencia y el reconocimiento a sus autores.
+## 20. Estructura principal del repositorio
 
-- [USearch](https://github.com/unum-cloud/USearch)
+```text
+USearch-BallTree-BranchAndBound/
+├── CMakeLists.txt
+├── README.md
+├── README_USEARCH_ORIGINAL.md
+├── requirements-data.txt
+├── LICENSE
+├── include/
+│   └── usearch/
+│       ├── balltree.hpp
+│       ├── balltree_index_dense_core.hpp
+│       ├── index.hpp
+│       ├── index_dense.hpp
+│       └── index_plugins.hpp
+├── experiment/
+│   └── balltree/
+│       ├── benchmark_us_k50.cpp
+│       ├── benchmark_hnsw_k50.cpp
+│       ├── test_punto_especifico.cpp
+│       ├── preparar_dataset.py
+│       ├── preparar_dense.py
+│       └── preparar_glove.py
+├── resultados/
+│   └── integracion/
+│       └── archivos CSV
+├── docs/
+│   └── Nearest_k_BallTree_MarelaMendoza.pdf
+├── numkong/
+└── stringzilla/
+```
+
+Las carpetas `build`, `datasets`, `downloads` y `.venv` se generan localmente y no forman parte de la entrega.
+
+## 21. Problemas frecuentes
+
+### Error: `cmake: command not found`
+
+CMake no está instalado o la terminal no tiene acceso a su ejecutable.
+
+Solución: instalar CMake en el entorno MSYS2 correspondiente y volver a abrir la terminal.
+
+### Error: `ninja: command not found`
+
+Instalar Ninja en el mismo entorno utilizado por CMake y el compilador.
+
+### Error: no se encuentra `CMakeLists.txt`
+
+El comando se está ejecutando desde una carpeta incorrecta.
+
+Solución: entrar en la raíz del repositorio, donde se encuentra `CMakeLists.txt`.
+
+### Error: faltan NumKong o StringZilla
+
+Ejecutar:
+
+```bash
+git submodule update --init --recursive
+```
+
+### Error: no se puede abrir `metadata.txt` o `train.bin`
+
+Los datasets todavía no están preparados, o los benchmarks se ejecutan desde una carpeta incorrecta.
+
+Solución: ejecutar el script `preparar_dense.py` y asegurarse de estar en la raíz del repositorio.
+
+### Error de configuración anterior de CMake
+
+Si se cambió de Clang a GCC o se cambió de entorno, generar nuevamente la configuración utilizando `cmake --fresh` o una carpeta de compilación diferente.
+
+### Advertencias sobre `align` o `std::move`
+
+Dependiendo del compilador, pueden aparecer advertencias asociadas a atributos de alineación o llamadas no calificadas a `std::move`.
+
+En los entornos probados, estas advertencias no impidieron compilar ni ejecutar la prueba funcional.
+
+No deben confundirse con errores de compilación. Sin embargo, para nuevas plataformas, conviene revisar la compatibilidad de los atributos de alineación.
+
+### El benchmark tarda demasiado
+
+Es esperable que los experimentos completos requieran mucho más tiempo que la prueba funcional.
+
+La búsqueda exacta de Ball Tree puede ser sustancialmente más lenta que HNSW en estos datasets.
+
+Para verificar rápidamente que el proyecto funciona, utilizar primero `run_point_test`.
+
+## 22. Informe académico
+
+El informe técnico está disponible aquí:
+
+[**Informe ACM — Ball Tree, Best-First Search y Branch-and-Bound**](docs/Nearest_k_BallTree_MarelaMendoza.pdf)
+
+El documento contiene:
+
+- Fundamentos teóricos.
+- Diseño de Ball Tree.
+- Integración con USearch.
+- Metodología experimental.
+- Evaluación con SIFT-1M y GloVe-100.
+- Comparación con HNSW.
+- Resultados y gráficos.
+- Discusión y conclusiones.
+
+## 23. Conclusiones
+
+El proyecto implementó Ball Tree como alternativa condicional a HNSW dentro del flujo experimental de USearch.
+
+La combinación de Best-First Search y Branch-and-Bound permitió recuperar todos los vecinos de referencia en las consultas seleccionadas de los dos datasets evaluados.
+
+La principal ventaja observada fue la exactitud de recuperación.
+
+La principal desventaja fue el mayor costo de consulta frente a HNSW.
+
+Por tanto, el proyecto demuestra un compromiso entre exactitud y tiempo de búsqueda, bajo las condiciones experimentales documentadas.
+
+## 24. Créditos y referencias
+
+Este trabajo académico se desarrolló tomando como base USearch, proyecto de código abierto creado por Unum Cloud y sus colaboradores.
+
+Se conservan la licencia y las atribuciones correspondientes.
+
+Referencias principales:
+
+- [USearch — repositorio original](https://github.com/unum-cloud/USearch)
 - [ANN-Benchmarks](https://github.com/erikbern/ann-benchmarks)
+- [NumKong](https://github.com/ashvardanian/NumKong)
+- [StringZilla](https://github.com/ashvardanian/stringzilla)
 - Malkov, Y. A. y Yashunin, D. A. *Efficient and Robust Approximate Nearest Neighbor Search Using Hierarchical Navigable Small World Graphs*.
 - Omohundro, S. M. *Five Balltree Construction Algorithms*.
 - Pennington, J., Socher, R. y Manning, C. D. *GloVe: Global Vectors for Word Representation*.
+
+La documentación original de USearch se conserva en `README_USEARCH_ORIGINAL.md`.
